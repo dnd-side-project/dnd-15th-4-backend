@@ -126,6 +126,8 @@ public class MeetingService {
             .findActiveByIdForUpdate(userId)
             .orElseThrow(() -> ApiException.of(ErrorCode.USER_NOT_FOUND));
 
+    validateMeetingTimeConflict(userId, request.dateTime());
+
     Meeting meeting =
         new Meeting(
             host,
@@ -217,6 +219,8 @@ public class MeetingService {
     if (meetingMemberRepository.countActiveByMeetingId(meeting.getId()) >= meeting.getCapacity()) {
       throw ApiException.of(ErrorCode.MEETING_CAPACITY_EXCEEDED);
     }
+
+    validateMeetingTimeConflict(userId, meeting.getMeetingAt());
 
     registerMember(
         meeting,
@@ -952,6 +956,13 @@ public class MeetingService {
         .filter(step -> step.type() != TransportType.WALK)
         .findFirst()
         .orElse(route.steps().getFirst());
+  }
+
+  private void validateMeetingTimeConflict(Long userId, LocalDateTime requestedAt) {
+    LocalDateTime now = LocalDateTime.now();
+    if (meetingMemberRepository.existsMovingMeetingTimeConflict(userId, now, requestedAt)) {
+      throw ApiException.of(ErrorCode.MEETING_TIME_CONFLICT);
+    }
   }
 
   private void registerMember(

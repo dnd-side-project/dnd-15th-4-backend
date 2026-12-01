@@ -10,6 +10,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.dnd.puzzlemeet.domain.meeting.client.TmapCarClient;
 import com.dnd.puzzlemeet.domain.meeting.client.TmapPedestrianClient;
@@ -153,6 +154,23 @@ class MeetingServiceTest {
   }
 
   @Test
+  @DisplayName("이동 중인 약속과 시간이 충돌하면 약속 생성과 이미지 업로드를 하지 않는다")
+  void rejectsConflictingCreationBeforeSavingOrUploading() {
+    LocalDateTime requestedAt = LocalDateTime.now().plusHours(1);
+    given(meetingMemberRepository.existsMovingMeetingTimeConflict(eq(100L), any(), eq(requestedAt)))
+        .willReturn(true);
+
+    ApiException exception =
+        assertThrows(
+            ApiException.class,
+            () -> meetingService.createMeeting(100L, createRequest(requestedAt), puzzleImage()));
+
+    assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.MEETING_TIME_CONFLICT);
+    verifyNoInteractions(meetingRepository, memberImageRepository, amazonS3Manager);
+    verify(meetingMemberRepository, never()).save(any(MeetingMember.class));
+  }
+
+  @Test
   @DisplayName("약속 참여자가 상세를 조회하면 참여자별로 등록한 퍼즐 이미지를 함께 받는다")
   void returnsMeetingDetailWithMyPuzzleImage() {
     Meeting meeting = waitingMeeting();
@@ -277,6 +295,28 @@ class MeetingServiceTest {
   }
 
   @Test
+  @DisplayName("이동 중인 약속과 시간이 충돌하면 참여자 등록과 이미지 업로드를 하지 않는다")
+  void rejectsConflictingJoinBeforeSavingOrUploading() {
+    Meeting meeting = inProgressMeeting(LocalDateTime.now().plusHours(1));
+    given(meetingRepository.findByInviteCodeForUpdate("ABCD1234")).willReturn(Optional.of(meeting));
+    given(
+            meetingMemberRepository.existsMovingMeetingTimeConflict(
+                eq(100L), any(), eq(meeting.getMeetingAt())))
+        .willReturn(true);
+
+    ApiException exception =
+        assertThrows(
+            ApiException.class,
+            () ->
+                meetingService.joinMeeting(
+                    100L, new MeetingJoinRequest("ABCD1234", null, false, false), puzzleImage()));
+
+    assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.MEETING_TIME_CONFLICT);
+    verify(meetingMemberRepository, never()).save(any(MeetingMember.class));
+    verifyNoInteractions(memberImageRepository, amazonS3Manager);
+  }
+
+  @Test
   @DisplayName("정원이 다 찬 약속에 참여하면 MEETING_CAPACITY_EXCEEDED 예외가 발생한다")
   void throwsWhenMeetingIsFull() {
     Meeting meeting = waitingMeeting();
@@ -298,6 +338,7 @@ class MeetingServiceTest {
 
     assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.MEETING_CAPACITY_EXCEEDED);
     verify(meetingMemberRepository, never()).save(any(MeetingMember.class));
+    verify(meetingMemberRepository, never()).existsMovingMeetingTimeConflict(any(), any(), any());
   }
 
   @Test
