@@ -62,8 +62,14 @@ public class MeetingController {
 
   private final MeetingService meetingService;
 
-  @Operation(summary = "약속방 생성", description = "약속방을 생성한다. 생성자는 자동으로 약속방의 참여자로 등록된다.")
-  @ApiErrorCodeExamples({ErrorCode.AUTH_TOKEN_INVALID, ErrorCode.INVALID_INPUT_VALUE})
+  @Operation(
+      summary = "약속방 생성",
+      description = "약속방을 생성하고 생성자를 참여자로 등록하며, 진행 중인 약속으로 본인이 이동 중이면 현재부터 해당 약속 시각까지의 약속 생성은 제한한다.")
+  @ApiErrorCodeExamples({
+    ErrorCode.AUTH_TOKEN_INVALID,
+    ErrorCode.INVALID_INPUT_VALUE,
+    ErrorCode.MEETING_TIME_CONFLICT
+  })
   @ResponseStatus(HttpStatus.CREATED)
   @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<ApiResult<MeetingCreateResponse>> createMeeting(
@@ -110,14 +116,18 @@ public class MeetingController {
     return ApiResult.success(meetingService.previewMeeting(request));
   }
 
-  @Operation(summary = "초대 코드로 약속 참여", description = "초대 코드로 대기 중인 약속에 참여자로 등록된다.")
+  @Operation(
+      summary = "초대 코드로 약속 참여",
+      description =
+          "초대 코드로 참여 가능한 약속에 참여자로 등록하며, 진행 중인 약속으로 본인이 이동 중이면 현재부터 해당 약속 시각까지의 다른 약속 참여는 제한한다.")
   @ApiErrorCodeExamples({
     ErrorCode.AUTH_TOKEN_INVALID,
     ErrorCode.INVALID_INPUT_VALUE,
     ErrorCode.MEETING_INVITE_CODE_INVALID,
     ErrorCode.MEETING_NOT_JOINABLE,
     ErrorCode.MEETING_MEMBER_ALREADY_JOINED,
-    ErrorCode.MEETING_CAPACITY_EXCEEDED
+    ErrorCode.MEETING_CAPACITY_EXCEEDED,
+    ErrorCode.MEETING_TIME_CONFLICT
   })
   @PostMapping(path = "/members", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<ApiResult<MeetingJoinResponse>> joinMeeting(

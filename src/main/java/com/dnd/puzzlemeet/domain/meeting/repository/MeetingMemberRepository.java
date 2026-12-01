@@ -65,6 +65,21 @@ public interface MeetingMemberRepository extends JpaRepository<MeetingMember, Lo
       """
       select case when count(mm) > 0 then true else false end
       from MeetingMember mm
+      where mm.user.id = :userId
+        and mm.status = com.dnd.puzzlemeet.domain.meeting.entity.MeetingMemberStatus.MOVING
+        and mm.meeting.status = com.dnd.puzzlemeet.domain.meeting.entity.MeetingStatus.IN_PROGRESS
+        and :requestedAt > :now
+        and mm.meeting.meetingAt >= :requestedAt
+      """)
+  boolean existsMovingMeetingTimeConflict(
+      @Param("userId") Long userId,
+      @Param("now") LocalDateTime now,
+      @Param("requestedAt") LocalDateTime requestedAt);
+
+  @Query(
+      """
+      select case when count(mm) > 0 then true else false end
+      from MeetingMember mm
       where mm.meeting.id = :meetingId
         and mm.id <> :arrivedMemberId
         and mm.user.deletedAt is null
