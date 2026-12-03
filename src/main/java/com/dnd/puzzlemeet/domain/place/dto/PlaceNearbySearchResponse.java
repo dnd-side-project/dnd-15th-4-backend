@@ -4,6 +4,7 @@ import com.dnd.puzzlemeet.domain.place.client.TmapNearbyPlaceSearchResult;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import java.util.List;
+import java.util.stream.IntStream;
 
 public record PlaceNearbySearchResponse(
     @Schema(description = "주변 장소 목록", requiredMode = RequiredMode.REQUIRED) List<Place> places,
@@ -18,8 +19,24 @@ public record PlaceNearbySearchResponse(
 
   public static PlaceNearbySearchResponse of(
       TmapNearbyPlaceSearchResult result, int page, int size) {
+    return of(result, page, size, List.of());
+  }
+
+  public static PlaceNearbySearchResponse of(
+      TmapNearbyPlaceSearchResult result, int page, int size, List<List<String>> imagesByPlace) {
+    List<Place> places =
+        IntStream.range(0, result.places().size())
+            .mapToObj(
+                index -> {
+                  List<String> images = List.of();
+                  if (index < imagesByPlace.size() && imagesByPlace.get(index) != null) {
+                    images = imagesByPlace.get(index);
+                  }
+                  return Place.from(result.places().get(index), images);
+                })
+            .toList();
     return new PlaceNearbySearchResponse(
-        result.places().stream().map(Place::from).toList(),
+        places,
         page,
         size,
         hasNext(result.fetchedCount(), page, size, result.totalCount()),
@@ -47,9 +64,19 @@ public record PlaceNearbySearchResponse(
               description = "검색 중심에서 장소까지의 거리(m)",
               example = "85",
               requiredMode = RequiredMode.REQUIRED)
-          int distanceMeters) {
+          int distanceMeters,
+      @Schema(
+              description = "제목에 장소명이 포함된 원본 이미지 URL 목록. 최대 2개이며 빈 배열일 수 있습니다.",
+              example =
+                  "[\"https://images.example.com/place-1.jpg\",\"https://images.example.com/place-2.jpg\"]",
+              requiredMode = RequiredMode.REQUIRED)
+          List<String> images) {
 
     public static Place from(TmapNearbyPlaceSearchResult.Place place) {
+      return from(place, List.of());
+    }
+
+    public static Place from(TmapNearbyPlaceSearchResult.Place place, List<String> images) {
       return new Place(
           place.placeId(),
           place.placeName(),
@@ -57,7 +84,8 @@ public record PlaceNearbySearchResponse(
           place.roadAddressName(),
           place.latitude(),
           place.longitude(),
-          place.distanceMeters());
+          place.distanceMeters(),
+          List.copyOf(images == null ? List.of() : images));
     }
   }
 }

@@ -38,6 +38,12 @@ kakao:
   map:
     transit-route-uri: https://dapi.kakao.com/v2/routing/publictraffic
 
+naver:
+  image:
+    client-id: ${NAVER_CLIENT_ID:}
+    client-secret: ${NAVER_CLIENT_SECRET:}
+    enabled: ${NAVER_IMAGE_SEARCH_ENABLED:false}
+
 tmap:
   app-key: ${TMAP_APP_KEY}
   transit-route-uri: https://apis.openapi.sk.com/transit/routes
