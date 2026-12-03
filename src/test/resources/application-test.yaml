@@ -3,6 +3,10 @@ spring:
     hibernate:
       ddl-auto: validate
 
+naver:
+  image:
+    enabled: false
+
 jwt:
   secret: test-jwt-secret-key-for-unit-tests-please-ignore
 

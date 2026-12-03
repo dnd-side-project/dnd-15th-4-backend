@@ -109,7 +109,9 @@ public enum ErrorCode {
       HttpStatus.BAD_GATEWAY, "AUTH_KAKAO_UNLINK_FAILED", "카카오 연결 해제에 실패했습니다."),
   MEETING_MAP_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "MEETING_MAP_UNAVAILABLE", "지도 서버와 통신할 수 없습니다."),
   PLACE_SEARCH_UNAVAILABLE(
-      HttpStatus.BAD_GATEWAY, "PLACE_SEARCH_UNAVAILABLE", "장소 검색 서버와 통신할 수 없습니다.");
+      HttpStatus.BAD_GATEWAY, "PLACE_SEARCH_UNAVAILABLE", "장소 검색 서버와 통신할 수 없습니다."),
+  PLACE_IMAGE_SEARCH_UNAVAILABLE(
+      HttpStatus.BAD_GATEWAY, "PLACE_IMAGE_SEARCH_UNAVAILABLE", "장소 이미지 검색 서버와 통신할 수 없습니다.");
 
   private final HttpStatus httpStatus;
   private final String code;
