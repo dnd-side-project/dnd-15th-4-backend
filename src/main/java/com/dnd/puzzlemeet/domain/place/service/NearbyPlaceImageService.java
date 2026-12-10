@@ -11,11 +11,16 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
@@ -39,13 +44,18 @@ public class NearbyPlaceImageService {
   private final NaverImageProperties properties;
   private final ExecutorService imageExecutor;
   private final long imageTimeoutNanos;
+  private final PlaceImageCache placeImageCache;
+  private final Object searchLock = new Object();
+  private final ConcurrentMap<PlaceImageQuery, SearchTask> inFlightSearches =
+      new ConcurrentHashMap<>();
 
   @Autowired
   public NearbyPlaceImageService(
       NaverImageClient naverImageClient,
       NaverImageProperties properties,
-      @Qualifier("naverImageExecutor") ExecutorService imageExecutor) {
-    this(naverImageClient, properties, imageExecutor, IMAGE_TIMEOUT_NANOS);
+      @Qualifier("naverImageExecutor") ExecutorService imageExecutor,
+      PlaceImageCache placeImageCache) {
+    this(naverImageClient, properties, imageExecutor, IMAGE_TIMEOUT_NANOS, placeImageCache);
   }
 
   NearbyPlaceImageService(
@@ -53,76 +63,89 @@ public class NearbyPlaceImageService {
       NaverImageProperties properties,
       ExecutorService imageExecutor,
       long imageTimeoutNanos) {
+    this(naverImageClient, properties, imageExecutor, imageTimeoutNanos, null);
+  }
+
+  NearbyPlaceImageService(
+      NaverImageClient naverImageClient,
+      NaverImageProperties properties,
+      ExecutorService imageExecutor,
+      long imageTimeoutNanos,
+      PlaceImageCache placeImageCache) {
     this.naverImageClient = naverImageClient;
     this.properties = properties;
     this.imageExecutor = imageExecutor;
     this.imageTimeoutNanos = imageTimeoutNanos;
+    this.placeImageCache = placeImageCache;
   }
 
   public List<List<String>> imagesFor(List<TmapNearbyPlaceSearchResult.Place> places) {
     Objects.requireNonNull(places, "places");
     List<List<String>> imagesByPlace = new ArrayList<>(places.size());
-    List<Future<List<String>>> futuresByPlace = new ArrayList<>(places.size());
+    List<Future<ImageSearchResult>> futuresByPlace = new ArrayList<>(places.size());
+    List<String> placeIds = new ArrayList<>(places.size());
     for (int index = 0; index < places.size(); index++) {
       imagesByPlace.add(List.of());
       futuresByPlace.add(null);
+      placeIds.add(null);
     }
     if (!properties.isEnabled() || places.isEmpty()) {
       return imagesByPlace;
     }
 
-    Map<String, Future<List<String>>> futuresByKeyword = new HashMap<>();
     long deadline = System.nanoTime() + imageTimeoutNanos;
-
+    Map<PlaceImageQuery, List<Integer>> placeIndexesByQuery = new LinkedHashMap<>();
     for (int index = 0; index < places.size(); index++) {
       TmapNearbyPlaceSearchResult.Place place = places.get(index);
+      placeIds.set(index, place.placeId());
+      Optional<List<String>> cached =
+          placeImageCache == null ? Optional.empty() : placeImageCache.find(place.placeId());
+      if (cached.isPresent()) {
+        imagesByPlace.set(index, cached.get());
+        continue;
+      }
+
       PlaceImageQuery query =
           PlaceImageQuery.from(place.placeName(), place.addressName()).orElse(null);
-      if (query == null) {
+      if (query == null || System.nanoTime() >= deadline) {
         continue;
       }
-      String keyword = query.searchKeyword();
-      Future<List<String>> existing = futuresByKeyword.get(keyword);
-      if (existing != null) {
-        futuresByPlace.set(index, existing);
-        continue;
+      placeIndexesByQuery.computeIfAbsent(query, ignored -> new ArrayList<>()).add(index);
+    }
+
+    for (Map.Entry<PlaceImageQuery, List<Integer>> entry : placeIndexesByQuery.entrySet()) {
+      List<String> queryPlaceIds = new ArrayList<>(entry.getValue().size());
+      for (int index : entry.getValue()) {
+        queryPlaceIds.add(placeIds.get(index));
       }
-      if (System.nanoTime() >= deadline) {
-        continue;
-      }
-      try {
-        Future<List<String>> future = imageExecutor.submit(() -> search(query, deadline));
-        futuresByKeyword.put(keyword, future);
-        futuresByPlace.set(index, future);
-      } catch (RejectedExecutionException ignored) {
-        continue;
+      SearchOutcome outcome = submitSearch(entry.getKey(), queryPlaceIds, deadline);
+      for (int index : entry.getValue()) {
+        List<String> cached = outcome.cachedImages().get(placeIds.get(index));
+        if (cached != null) {
+          imagesByPlace.set(index, cached);
+        } else {
+          futuresByPlace.set(index, outcome.task().future());
+        }
       }
     }
 
-    for (int index = 0; index < futuresByPlace.size(); index++) {
-      Future<List<String>> future = futuresByPlace.get(index);
+    for (int index = 0; index < places.size(); index++) {
+      Future<ImageSearchResult> future = futuresByPlace.get(index);
       if (future == null) {
         continue;
       }
       long remaining = deadline - System.nanoTime();
       if (remaining <= 0 && !future.isDone()) {
-        future.cancel(true);
         continue;
       }
       try {
-        List<String> result;
-        if (remaining <= 0) {
-          result = future.get();
-        } else {
-          result = future.get(remaining, TimeUnit.NANOSECONDS);
-        }
-        if (result != null && !result.isEmpty()) {
-          imagesByPlace.set(index, result);
+        ImageSearchResult result =
+            remaining <= 0 ? future.get() : future.get(remaining, TimeUnit.NANOSECONDS);
+        if (!result.imageUrls().isEmpty()) {
+          imagesByPlace.set(index, result.imageUrls());
         }
       } catch (TimeoutException | CancellationException ignored) {
-        future.cancel(true);
       } catch (InterruptedException interrupted) {
-        future.cancel(true);
         Thread.currentThread().interrupt();
       } catch (ExecutionException failed) {
         Throwable cause = failed.getCause();
@@ -135,10 +158,99 @@ public class NearbyPlaceImageService {
     return imagesByPlace;
   }
 
-  private List<String> search(PlaceImageQuery query, long deadline) {
-    if (System.nanoTime() >= deadline) {
-      return List.of();
+  private SearchOutcome submitSearch(PlaceImageQuery query, List<String> placeIds, long deadline) {
+    Map<String, List<String>> cachedImages = new HashMap<>();
+    SearchTask task;
+    synchronized (searchLock) {
+      SearchTask inFlight = inFlightSearches.get(query);
+      if (inFlight == null) {
+        SearchTask created = new SearchTask(query);
+        boolean needsSearch = false;
+        for (String placeId : placeIds) {
+          Optional<List<String>> cached =
+              placeImageCache == null ? Optional.empty() : placeImageCache.find(placeId);
+          if (cached.isPresent()) {
+            cachedImages.put(placeId, cached.get());
+          } else {
+            created.addPlaceId(placeId);
+            needsSearch = true;
+          }
+        }
+        if (!needsSearch) {
+          return new SearchOutcome(null, cachedImages);
+        }
+        created.addDeadline(deadline);
+        inFlightSearches.put(query, created);
+        task = created;
+      } else {
+        inFlight.addDeadline(deadline);
+        task = inFlight;
+        for (String placeId : placeIds) {
+          Optional<List<String>> cached =
+              placeImageCache == null ? Optional.empty() : placeImageCache.find(placeId);
+          if (cached.isPresent()) {
+            cachedImages.put(placeId, cached.get());
+          } else {
+            inFlight.addPlaceId(placeId);
+          }
+        }
+      }
     }
+
+    try {
+      imageExecutor.execute(() -> executeSearch(task));
+    } catch (RejectedExecutionException rejected) {
+      synchronized (searchLock) {
+        inFlightSearches.remove(query, task);
+      }
+      task.cancel();
+    }
+    return new SearchOutcome(task, cachedImages);
+  }
+
+  private void executeSearch(SearchTask search) {
+    synchronized (searchLock) {
+      if (!search.hasWaitingDeadline(System.nanoTime())) {
+        inFlightSearches.remove(search.query, search);
+        search.cancel();
+        return;
+      }
+    }
+
+    ImageSearchResult result;
+    try {
+      result = searchImages(search.query);
+    } catch (RuntimeException failure) {
+      synchronized (searchLock) {
+        inFlightSearches.remove(search.query, search);
+      }
+      search.fail(failure);
+      return;
+    }
+
+    if (result.cacheable()) {
+      publishSuccess(search, result.imageUrls());
+    } else {
+      synchronized (searchLock) {
+        inFlightSearches.remove(search.query, search);
+      }
+      search.complete(result);
+    }
+  }
+
+  private void publishSuccess(SearchTask search, List<String> imageUrls) {
+    synchronized (searchLock) {
+      if (placeImageCache != null) {
+        for (String placeId : search.placeIds()) {
+          placeImageCache.store(placeId, imageUrls);
+        }
+      }
+      inFlightSearches.remove(search.query, search);
+    }
+    search.complete(new ImageSearchResult(imageUrls, true));
+  }
+
+  private ImageSearchResult searchImages(PlaceImageQuery query) {
     long startedAt = System.nanoTime();
     List<NaverImageItem> candidates;
     try {
@@ -148,7 +260,7 @@ public class NearbyPlaceImageService {
         throw e;
       }
       log.info("{} 네이버 이미지 검색 불가, 소요시간ms={}", LOG_TAG, elapsedMillis(startedAt));
-      return List.of();
+      return new ImageSearchResult(List.of(), false);
     }
     List<String> selected = selectImages(query, candidates);
     log.info(
@@ -157,7 +269,7 @@ public class NearbyPlaceImageService {
         candidates.size(),
         selected.size(),
         elapsedMillis(startedAt));
-    return selected;
+    return new ImageSearchResult(selected, true);
   }
 
   private static List<String> selectImages(PlaceImageQuery query, List<NaverImageItem> images) {
@@ -201,5 +313,61 @@ public class NearbyPlaceImageService {
 
   private static long elapsedMillis(long startedAtNanos) {
     return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAtNanos);
+  }
+
+  private record SearchOutcome(SearchTask task, Map<String, List<String>> cachedImages) {}
+
+  private record ImageSearchResult(List<String> imageUrls, boolean cacheable) {
+    private ImageSearchResult {
+      imageUrls = List.copyOf(imageUrls);
+    }
+  }
+
+  private static final class SearchTask {
+    private final PlaceImageQuery query;
+    private final List<String> placeIds = new ArrayList<>();
+    private final List<Long> deadlines = new ArrayList<>();
+    private final CompletableFuture<ImageSearchResult> future = new CompletableFuture<>();
+
+    private SearchTask(PlaceImageQuery query) {
+      this.query = query;
+    }
+
+    private void addPlaceId(String placeId) {
+      placeIds.add(placeId);
+    }
+
+    private void addDeadline(long deadlineNanos) {
+      deadlines.add(deadlineNanos);
+    }
+
+    private boolean hasWaitingDeadline(long now) {
+      for (long deadline : deadlines) {
+        if (deadline > now) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    private List<String> placeIds() {
+      return placeIds;
+    }
+
+    private CompletableFuture<ImageSearchResult> future() {
+      return future;
+    }
+
+    private void cancel() {
+      future.cancel(false);
+    }
+
+    private void fail(RuntimeException failure) {
+      future.completeExceptionally(failure);
+    }
+
+    private void complete(ImageSearchResult result) {
+      future.complete(result);
+    }
   }
 }

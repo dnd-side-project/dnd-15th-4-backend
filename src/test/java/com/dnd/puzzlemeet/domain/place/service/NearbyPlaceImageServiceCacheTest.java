@@ -1,0 +1,157 @@
+package com.dnd.puzzlemeet.domain.place.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
+import com.dnd.puzzlemeet.domain.place.client.NaverImageClient;
+import com.dnd.puzzlemeet.domain.place.client.NaverImageSearchResponse.NaverImageItem;
+import com.dnd.puzzlemeet.domain.place.client.TmapNearbyPlaceSearchResult.Place;
+import com.dnd.puzzlemeet.global.config.NaverImageProperties;
+import com.dnd.puzzlemeet.global.exception.ApiException;
+import com.dnd.puzzlemeet.global.response.ErrorCode;
+import com.github.benmanes.caffeine.cache.Ticker;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class NearbyPlaceImageServiceCacheTest {
+
+  private NaverImageClient naverImageClient;
+  private ExecutorService executor;
+  private MutableTicker ticker;
+  private PlaceImageCache imageCache;
+  private NearbyPlaceImageService service;
+
+  @BeforeEach
+  void setUp() {
+    naverImageClient = mock(NaverImageClient.class);
+    executor = Executors.newFixedThreadPool(2);
+    ticker = new MutableTicker();
+    imageCache = new PlaceImageCache(ticker);
+    service =
+        new NearbyPlaceImageService(
+            naverImageClient,
+            new NaverImageProperties("client-id", "client-secret", true),
+            executor,
+            1_000_000_000L,
+            imageCache);
+  }
+
+  @AfterEach
+  void tearDown() {
+    executor.shutdownNow();
+  }
+
+  @Test
+  @DisplayName("24시간 동안 같은 장소의 이미지는 다시 검색하지 않는다")
+  void cachedImagesAreReusedUntilTwentyFourHours() {
+    Place place = new Place("p1", "마리짱", "서울 동작구 사당동 1129", null, 37.47, 126.98, 7);
+    given(naverImageClient.searchImages("마리짱 사당동"))
+        .willReturn(List.of(image("마리짱 사당동", "https://images.example.com/photo.jpg")));
+
+    List<List<String>> first = service.imagesFor(List.of(place));
+    assertThat(first).containsExactly(List.of("https://images.example.com/photo.jpg"));
+
+    ticker.advance(Duration.ofHours(23).plusMinutes(59));
+    List<List<String>> justBeforeExpiry = service.imagesFor(List.of(place));
+
+    assertThat(justBeforeExpiry).isEqualTo(first);
+    verify(naverImageClient, times(1)).searchImages("마리짱 사당동");
+
+    ticker.advance(Duration.ofMinutes(1));
+    service.imagesFor(List.of(place));
+
+    verify(naverImageClient, times(2)).searchImages("마리짱 사당동");
+  }
+
+  @Test
+  @DisplayName("정상 검색 결과가 비어 있어도 그 결과는 24시간 동안 재사용한다")
+  void emptySuccessfulResultIsCached() {
+    Place place = new Place("p1", "조용한집", "서울 동작구 사당동 1130", null, 37.47, 126.98, 9);
+    given(naverImageClient.searchImages("조용한집 사당동")).willReturn(List.of());
+
+    assertThat(service.imagesFor(List.of(place))).containsExactly(List.of());
+    ticker.advance(Duration.ofHours(10));
+    assertThat(service.imagesFor(List.of(place))).containsExactly(List.of());
+
+    verify(naverImageClient, times(1)).searchImages("조용한집 사당동");
+  }
+
+  @Test
+  @DisplayName("이미지를 가져오지 못한 검색 실패는 다음 요청에 다시 시도한다")
+  void failedSearchIsNotCached() {
+    Place place = new Place("p1", "재시도집", "서울 동작구 사당동 1131", null, 37.47, 126.98, 11);
+    given(naverImageClient.searchImages("재시도집 사당동"))
+        .willThrow(new ApiException(ErrorCode.PLACE_IMAGE_SEARCH_UNAVAILABLE))
+        .willReturn(List.of());
+
+    assertThat(service.imagesFor(List.of(place))).containsExactly(List.of());
+    assertThat(service.imagesFor(List.of(place))).containsExactly(List.of());
+
+    verify(naverImageClient, times(2)).searchImages("재시도집 사당동");
+  }
+
+  @Test
+  @DisplayName("동시에 요청한 같은 장소도 네이버 이미지 검색을 한 번만 수행한다")
+  void concurrentRequestsForSamePlaceShareOneSearch() throws Exception {
+    Place place = new Place("concurrent", "동시집", "서울 동작구 사당동 1132", null, 37.47, 126.98, 13);
+    CountDownLatch searchStarted = new CountDownLatch(1);
+    CountDownLatch releaseSearch = new CountDownLatch(1);
+    given(naverImageClient.searchImages("동시집 사당동"))
+        .willAnswer(
+            invocation -> {
+              searchStarted.countDown();
+              assertThat(releaseSearch.await(2, TimeUnit.SECONDS)).isTrue();
+              return List.of(image("동시집 사당동", "https://images.example.com/concurrent.jpg"));
+            });
+
+    ExecutorService callers = Executors.newFixedThreadPool(2);
+    try {
+      Future<List<List<String>>> first = callers.submit(() -> service.imagesFor(List.of(place)));
+      assertThat(searchStarted.await(2, TimeUnit.SECONDS)).isTrue();
+
+      Future<List<List<String>>> second = callers.submit(() -> service.imagesFor(List.of(place)));
+      Thread.sleep(100);
+      assertThat(searchStarted.getCount()).isZero();
+
+      releaseSearch.countDown();
+      assertThat(first.get(3, TimeUnit.SECONDS))
+          .containsExactly(List.of("https://images.example.com/concurrent.jpg"));
+      assertThat(second.get(3, TimeUnit.SECONDS))
+          .containsExactly(List.of("https://images.example.com/concurrent.jpg"));
+      verify(naverImageClient, times(1)).searchImages("동시집 사당동");
+    } finally {
+      releaseSearch.countDown();
+      callers.shutdownNow();
+    }
+  }
+
+  private static NaverImageItem image(String title, String link) {
+    return new NaverImageItem(title, link);
+  }
+
+  private static final class MutableTicker implements Ticker {
+    private final AtomicLong offsetNanos = new AtomicLong();
+
+    @Override
+    public long read() {
+      return System.nanoTime() + offsetNanos.get();
+    }
+
+    void advance(Duration duration) {
+      offsetNanos.addAndGet(duration.toNanos());
+    }
+  }
+}
