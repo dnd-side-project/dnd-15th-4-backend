@@ -45,7 +45,7 @@ class NearbyPlaceImageServiceCacheTest {
             naverImageClient,
             new NaverImageProperties("client-id", "client-secret", true),
             executor,
-            1_000_000_000L,
+            TimeUnit.SECONDS.toNanos(5),
             imageCache);
   }
 
@@ -107,34 +107,40 @@ class NearbyPlaceImageServiceCacheTest {
   @DisplayName("동시에 요청한 같은 장소도 네이버 이미지 검색을 한 번만 수행한다")
   void concurrentRequestsForSamePlaceShareOneSearch() throws Exception {
     Place place = new Place("concurrent", "동시집", "서울 동작구 사당동 1132", null, 37.47, 126.98, 13);
+    Place nextPlace = new Place("next", "옆집", "서울 동작구 사당동 1133", null, 37.47, 126.98, 15);
+    String sharedUrl = "https://images.example.com/concurrent.jpg";
+    String nextUrl = "https://images.example.com/next.jpg";
+    List<NaverImageItem> sharedImages = List.of(image("동시집 사당동", sharedUrl));
     CountDownLatch searchStarted = new CountDownLatch(1);
-    CountDownLatch releaseSearch = new CountDownLatch(1);
+    CountDownLatch nextSearchStarted = new CountDownLatch(1);
     given(naverImageClient.searchImages("동시집 사당동"))
         .willAnswer(
             invocation -> {
               searchStarted.countDown();
-              assertThat(releaseSearch.await(2, TimeUnit.SECONDS)).isTrue();
-              return List.of(image("동시집 사당동", "https://images.example.com/concurrent.jpg"));
+              assertThat(nextSearchStarted.await(5, TimeUnit.SECONDS)).isTrue();
+              return sharedImages;
+            })
+        .willReturn(sharedImages);
+    given(naverImageClient.searchImages("옆집 사당동"))
+        .willAnswer(
+            invocation -> {
+              nextSearchStarted.countDown();
+              return List.of(image("옆집 사당동", nextUrl));
             });
 
-    ExecutorService callers = Executors.newFixedThreadPool(2);
+    ExecutorService caller = Executors.newSingleThreadExecutor();
     try {
-      Future<List<List<String>>> first = callers.submit(() -> service.imagesFor(List.of(place)));
-      assertThat(searchStarted.await(2, TimeUnit.SECONDS)).isTrue();
+      Future<List<List<String>>> first = caller.submit(() -> service.imagesFor(List.of(place)));
+      assertThat(searchStarted.await(5, TimeUnit.SECONDS)).isTrue();
 
-      Future<List<List<String>>> second = callers.submit(() -> service.imagesFor(List.of(place)));
-      Thread.sleep(100);
-      assertThat(searchStarted.getCount()).isZero();
+      List<List<String>> second = service.imagesFor(List.of(place, nextPlace));
 
-      releaseSearch.countDown();
-      assertThat(first.get(3, TimeUnit.SECONDS))
-          .containsExactly(List.of("https://images.example.com/concurrent.jpg"));
-      assertThat(second.get(3, TimeUnit.SECONDS))
-          .containsExactly(List.of("https://images.example.com/concurrent.jpg"));
+      assertThat(first.get(5, TimeUnit.SECONDS)).containsExactly(List.of(sharedUrl));
+      assertThat(second).containsExactly(List.of(sharedUrl), List.of(nextUrl));
       verify(naverImageClient, times(1)).searchImages("동시집 사당동");
     } finally {
-      releaseSearch.countDown();
-      callers.shutdownNow();
+      nextSearchStarted.countDown();
+      caller.shutdownNow();
     }
   }
 
