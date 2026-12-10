@@ -56,6 +56,7 @@ dependencies {
 	testImplementation 'org.testcontainers:testcontainers-mysql'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	implementation 'io.awspring.cloud:spring-cloud-aws-starter-s3:4.0.2'
+	implementation 'com.github.ben-manes.caffeine:caffeine'
 	implementation('nl.martijndwars:web-push:5.1.2') {
 		exclude group: 'org.asynchttpclient', module: 'async-http-client'
 		exclude group: 'com.beust', module: 'jcommander'

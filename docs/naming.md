@@ -45,10 +45,12 @@
   필요하면 폴더를 추가한다(예: `exception`, `client`).
   단 `controller`와 `repository` 폴더명은 바꾸지 않는다.
   ArchUnit을 도입하는 PR에서 이 두 문자열로 패키지를 찾는 룰을 만든다
-- 전 도메인 공통만 `global` 아래에 둔다(`response` / `exception` / `config` / `health` 등,
+- 전 도메인 공통 코드는 `global` 아래에 둔다(`response` / `exception` / `config` / `health` 등,
   닫힌 목록 아님)
-- **`global` 승격 규칙**: 도메인 2개 이상이 실제로 import하는 것만 `global`에 둔다.
+- **`global` 승격 규칙**: 일반 코드는 도메인 2개 이상이 실제로 import하는 것만 `global`에 둔다.
   1개면 그 도메인 안에 두고, 두 번째 도메인이 쓰는 PR에서 올린다
+- 애플리케이션 빈 구성과 외부 연동을 위한 `Config`·`Properties`는 사용 도메인 수와 관계없이
+  `global.config`에 둘 수 있다
 
 ## DB
 
