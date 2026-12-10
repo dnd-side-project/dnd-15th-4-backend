@@ -3,6 +3,7 @@ package com.dnd.puzzlemeet.domain.place.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.dnd.puzzlemeet.domain.place.client.NaverImageClient;
+import com.dnd.puzzlemeet.global.config.NaverImageCacheConfig;
 import com.dnd.puzzlemeet.global.config.NaverImageExecutorConfig;
 import com.dnd.puzzlemeet.global.config.NaverImageProperties;
 import org.junit.jupiter.api.DisplayName;
@@ -15,6 +16,7 @@ class NearbyPlaceImageContextTest {
       new ApplicationContextRunner()
           .withUserConfiguration(
               NaverImageExecutorConfig.class,
+              NaverImageCacheConfig.class,
               NaverImageClient.class,
               NearbyPlaceImageService.class);
 
