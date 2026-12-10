@@ -184,7 +184,6 @@ public class NearbyPlaceImageService {
         task = created;
       } else {
         inFlight.addDeadline(deadline);
-        task = inFlight;
         for (String placeId : placeIds) {
           Optional<List<String>> cached =
               placeImageCache == null ? Optional.empty() : placeImageCache.find(placeId);
@@ -194,6 +193,7 @@ public class NearbyPlaceImageService {
             inFlight.addPlaceId(placeId);
           }
         }
+        return new SearchOutcome(inFlight, cachedImages);
       }
     }
 
