@@ -11,6 +11,7 @@
 | 요청 DTO | `<도메인><행위>Request` | `MeetingCreateRequest` |
 | 응답 DTO | `<도메인><행위>Response` | `MeetingCreateResponse` |
 | 설정 | `<대상>Config` | `SwaggerConfig` |
+| 스케줄 작업 | `<작업>Job` | `RefreshTokenCleanupJob` |
 
 - **`MeetingDto` 같은 제네릭한 이름을 쓰지 않는다.**
   엔드포인트에 묶지 않으면 필드가 20개까지 늘어나고, 한 화면 때문에 다른 화면의 응답이 바뀐다
@@ -45,6 +46,8 @@
   필요하면 폴더를 추가한다(예: `exception`, `client`).
   단 `controller`와 `repository` 폴더명은 바꾸지 않는다.
   ArchUnit을 도입하는 PR에서 이 두 문자열로 패키지를 찾는 룰을 만든다
+- 스케줄 작업은 `domain.<도메인>.job`에서 `ScheduledJob`을 구현한다. `@Scheduled`는 쓰지 않는다.
+  `global.scheduler`의 `JobScheduler`가 빈을 모아 등록하고 `JobExecutor`가 실행과 실패 로그를 맡는다
 - 전 도메인 공통 코드는 `global` 아래에 둔다(`response` / `exception` / `config` / `health` 등,
   닫힌 목록 아님)
 - **`global` 승격 규칙**: 일반 코드는 도메인 2개 이상이 실제로 import하는 것만 `global`에 둔다.
