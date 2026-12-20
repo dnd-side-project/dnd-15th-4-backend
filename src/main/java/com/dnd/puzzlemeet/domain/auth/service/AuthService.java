@@ -131,6 +131,11 @@ public class AuthService {
         .ifPresent(refreshTokenRepository::delete);
   }
 
+  @Transactional
+  public int deleteExpiredRefreshTokens() {
+    return refreshTokenRepository.deleteAllExpired(LocalDateTime.now());
+  }
+
   private void requireRefreshTokenPresent(String rawRefreshToken) {
     if (!StringUtils.hasText(rawRefreshToken)) {
       throw ApiException.of(ErrorCode.AUTH_REFRESH_TOKEN_INVALID);
