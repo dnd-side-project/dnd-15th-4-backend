@@ -369,6 +369,9 @@ public class MeetingService {
             : meeting.getDestinationLongitude();
     String memo = request.memo() != null ? request.memo() : meeting.getMemo();
     boolean meetingAtChanged = !Objects.equals(meeting.getMeetingAt(), meetingAt);
+    if (meetingAtChanged) {
+      validateMeetingTimeConflict(userId, meetingAt);
+    }
 
     meeting.updateDetails(title, meetingAt, destination, latitude, longitude, memo);
     if (meeting.getStatus() == MeetingStatus.WAITING && isTodaysMeeting(meetingAt)) {

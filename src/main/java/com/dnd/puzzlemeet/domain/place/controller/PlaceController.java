@@ -72,7 +72,8 @@ public class PlaceController {
     ErrorCode.AUTH_TOKEN_INVALID,
     ErrorCode.INVALID_INPUT_VALUE,
     ErrorCode.MALFORMED_REQUEST_BODY,
-    ErrorCode.PLACE_SEARCH_UNAVAILABLE
+    ErrorCode.PLACE_SEARCH_UNAVAILABLE,
+    ErrorCode.PLACE_IMAGE_SEARCH_UNAVAILABLE
   })
   @PostMapping("/nearby")
   public ResponseEntity<ApiResult<PlaceNearbySearchResponse>> searchNearbyPlaces(

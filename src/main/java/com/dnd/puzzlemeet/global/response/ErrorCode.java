@@ -83,7 +83,7 @@ public enum ErrorCode {
   MEETING_TIME_CONFLICT(
       HttpStatus.CONFLICT,
       "MEETING_TIME_CONFLICT",
-      "이동 중인 약속 시각 이전이나 같은 시각에는 다른 약속을 생성하거나 참여할 수 없습니다."),
+      "이동 중인 약속 시각 이전이나 같은 시각에는 다른 약속을 생성·수정하거나 참여할 수 없습니다."),
   FAVORITE_SEARCH_ALREADY_EXISTS(
       HttpStatus.CONFLICT, "FAVORITE_SEARCH_ALREADY_EXISTS", "이미 등록된 장소 즐겨찾기입니다."),
   FAVORITE_SEARCH_LIMIT_EXCEEDED(

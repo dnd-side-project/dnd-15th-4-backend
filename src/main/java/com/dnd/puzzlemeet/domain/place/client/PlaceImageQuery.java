@@ -13,6 +13,11 @@ public record PlaceImageQuery(String placeName, String adminAreaName) {
   private static final Pattern NUMERIC_ENTITY_HEX = Pattern.compile("^#(?:x|X)([0-9a-fA-F]+)$");
   private static final Pattern NUMERIC_ENTITY_DEC = Pattern.compile("^#([0-9]+)$");
 
+  private static final Pattern STATION_NAME =
+      Pattern.compile(
+          "^([가-힣A-Za-z0-9·.]+역)"
+              + "(?:\\s*(?:\\[[^\\]]*]|\\([^)]*\\)|[가-힣0-9]+선|\\d+(?:-\\d+)?번\\s*출구))*$");
+
   private static final String AMP = "amp";
   private static final String LT = "lt";
   private static final String GT = "gt";
@@ -32,6 +37,16 @@ public record PlaceImageQuery(String placeName, String adminAreaName) {
     }
 
     return Optional.of(new PlaceImageQuery(name, mostSpecificArea(addressName)));
+  }
+
+  public static Optional<PlaceImageQuery> forStation(String placeName, String addressName) {
+    Matcher matcher = STATION_NAME.matcher(stripWhitespace(placeName));
+    if (!matcher.matches()) {
+      return Optional.empty();
+    }
+    String address = stripWhitespace(addressName);
+    String region = address.isEmpty() ? null : address.split(" ")[0];
+    return Optional.of(new PlaceImageQuery(matcher.group(1), region));
   }
 
   public String searchKeyword() {
