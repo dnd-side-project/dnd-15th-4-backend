@@ -177,7 +177,8 @@ public class NearbyPlaceImageService {
           consecutiveFailures++;
           if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
             stopWaiting(pendingSearches, deadline);
-            throw ApiException.of(ErrorCode.PLACE_IMAGE_SEARCH_UNAVAILABLE);
+            log.info("{} 네이버 연속 실패로 이미지 대기 중단, 실패={}", LOG_TAG, consecutiveFailures);
+            return;
           }
           continue;
         }

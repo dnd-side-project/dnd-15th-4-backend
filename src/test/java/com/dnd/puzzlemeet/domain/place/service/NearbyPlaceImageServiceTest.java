@@ -1,7 +1,6 @@
 package com.dnd.puzzlemeet.domain.place.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willReturn;
@@ -114,17 +113,17 @@ class NearbyPlaceImageServiceTest {
   }
 
   @Test
-  @DisplayName("네이버 응답 오류가 세 번 연속되면 남은 검색을 멈추고 이미지 검색 불가 오류를 던진다")
-  void threeConsecutiveFailuresBecomeError() {
+  @DisplayName("네이버 응답 오류가 세 번 연속되면 먼저 찾은 이미지는 유지하고 나머지는 이미지 없이 반환한다")
+  void threeConsecutiveFailuresLeaveRemainingPlacesEmpty() {
     given(naverImageClient.searchImages(anyString()))
         .willThrow(new ApiException(ErrorCode.PLACE_IMAGE_SEARCH_UNAVAILABLE));
+    willReturn(List.of(image("가게0", "https://images.example.com/0.jpg")))
+        .given(naverImageClient)
+        .searchImages("가게0 사당동");
 
-    assertThatThrownBy(() -> service.imagesFor(places(3)))
-        .isInstanceOfSatisfying(
-            ApiException.class,
-            exception ->
-                assertThat(exception.getErrorCode())
-                    .isEqualTo(ErrorCode.PLACE_IMAGE_SEARCH_UNAVAILABLE));
+    assertThat(service.imagesFor(places(4)))
+        .containsExactly(
+            List.of("https://images.example.com/0.jpg"), List.of(), List.of(), List.of());
   }
 
   @Test
