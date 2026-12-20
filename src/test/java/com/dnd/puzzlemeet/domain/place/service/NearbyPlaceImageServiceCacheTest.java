@@ -159,7 +159,7 @@ class NearbyPlaceImageServiceCacheTest {
 
   @Test
   @DisplayName("조회된 적 있는 역 이미지는 일괄 갱신 후 다시 하루 동안 사용한다")
-  void refreshedStationImagesAreUsedForAnotherDay() throws Exception {
+  void refreshedStationImagesAreUsedForAnotherDay() {
     given(naverImageClient.searchImages("사당역 서울"))
         .willReturn(List.of(image("사당역", "https://images.example.com/old.jpg")))
         .willReturn(List.of(image("사당역", "https://images.example.com/new.jpg")));
@@ -168,8 +168,6 @@ class NearbyPlaceImageServiceCacheTest {
     ticker.advance(Duration.ofHours(20));
 
     service.refreshStationImages();
-    executor.shutdown();
-    assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
     ticker.advance(Duration.ofHours(23));
 
     assertThat(service.imagesFor(List.of(station)))
