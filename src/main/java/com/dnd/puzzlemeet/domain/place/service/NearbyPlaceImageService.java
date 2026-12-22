@@ -145,14 +145,6 @@ public class NearbyPlaceImageService {
     if (!properties.isEnabled() || knownStations.isEmpty()) {
       return;
     }
-    try {
-      imageExecutor.execute(this::searchKnownStations);
-    } catch (RejectedExecutionException rejected) {
-      log.info("{} 역 이미지 일괄 갱신 생략, 사유=작업 큐 포화", LOG_TAG);
-    }
-  }
-
-  private void searchKnownStations() {
     int refreshed = 0;
     int consecutiveFailures = 0;
     for (PlaceImageQuery station : knownStations) {
