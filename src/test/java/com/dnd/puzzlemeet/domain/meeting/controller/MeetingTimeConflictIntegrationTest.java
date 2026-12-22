@@ -258,6 +258,7 @@ class MeetingTimeConflictIntegrationTest {
             null,
             BigDecimal.valueOf(37.5283),
             BigDecimal.valueOf(126.9320),
+            null,
             500,
             6,
             inviteCode,
@@ -276,7 +277,7 @@ class MeetingTimeConflictIntegrationTest {
 
   private MeetingCreateRequest createRequest(LocalDateTime requestedAt) {
     return new MeetingCreateRequest(
-        "새 약속", requestedAt, "서울 여의도 한강공원", 37.5283, 126.9320, 6, null, null, false, false);
+        "새 약속", requestedAt, "서울 여의도 한강공원", 37.5283, 126.9320, null, 6, null, null, false, false);
   }
 
   private ResultActions postMultipart(String path, Object request) throws Exception {

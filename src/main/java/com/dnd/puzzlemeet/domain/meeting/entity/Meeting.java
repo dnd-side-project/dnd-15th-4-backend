@@ -1,5 +1,6 @@
 package com.dnd.puzzlemeet.domain.meeting.entity;
 
+import com.dnd.puzzlemeet.domain.place.entity.PlaceCategory;
 import com.dnd.puzzlemeet.domain.user.entity.User;
 import com.dnd.puzzlemeet.global.entity.BaseTimeEntity;
 import jakarta.persistence.Column;
@@ -14,6 +15,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -24,6 +26,8 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Meeting extends BaseTimeEntity {
+
+  private static final int COORDINATE_SCALE = 7;
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -45,11 +49,15 @@ public class Meeting extends BaseTimeEntity {
   @Column(length = 200)
   private String destinationAddress;
 
-  @Column(nullable = false, precision = 10, scale = 7)
+  @Column(nullable = false, precision = 10, scale = COORDINATE_SCALE)
   private BigDecimal destinationLatitude;
 
-  @Column(nullable = false, precision = 10, scale = 7)
+  @Column(nullable = false, precision = 10, scale = COORDINATE_SCALE)
   private BigDecimal destinationLongitude;
+
+  @Enumerated(EnumType.STRING)
+  @Column(length = 20)
+  private PlaceCategory destinationCategory;
 
   @Column(nullable = false)
   private int arrivalRadiusM;
@@ -75,6 +83,7 @@ public class Meeting extends BaseTimeEntity {
       String destinationAddress,
       BigDecimal destinationLatitude,
       BigDecimal destinationLongitude,
+      PlaceCategory destinationCategory,
       int arrivalRadiusM,
       int capacity,
       String inviteCode,
@@ -86,6 +95,7 @@ public class Meeting extends BaseTimeEntity {
     this.destinationAddress = destinationAddress;
     this.destinationLatitude = destinationLatitude;
     this.destinationLongitude = destinationLongitude;
+    this.destinationCategory = destinationCategory;
     this.arrivalRadiusM = arrivalRadiusM;
     this.capacity = capacity;
     this.inviteCode = inviteCode;
@@ -99,13 +109,31 @@ public class Meeting extends BaseTimeEntity {
       String destinationName,
       BigDecimal destinationLatitude,
       BigDecimal destinationLongitude,
+      PlaceCategory destinationCategory,
       String memo) {
+    if (destinationCategory != null
+        || isDestinationChanged(destinationName, destinationLatitude, destinationLongitude)) {
+      this.destinationCategory = destinationCategory;
+    }
     this.title = title;
     this.meetingAt = meetingAt;
     this.destinationName = destinationName;
     this.destinationLatitude = destinationLatitude;
     this.destinationLongitude = destinationLongitude;
     this.memo = memo;
+  }
+
+  private boolean isDestinationChanged(String name, BigDecimal latitude, BigDecimal longitude) {
+    return !destinationName.equals(name)
+        || !isSameCoordinate(destinationLatitude, latitude)
+        || !isSameCoordinate(destinationLongitude, longitude);
+  }
+
+  // DB는 소수점 7자리까지만 저장하므로, 같은 좌표를 다시 보내도 바뀐 것으로 보지 않게 자릿수를 맞춘다.
+  private static boolean isSameCoordinate(BigDecimal stored, BigDecimal requested) {
+    return stored
+        .setScale(COORDINATE_SCALE, RoundingMode.HALF_UP)
+        .equals(requested.setScale(COORDINATE_SCALE, RoundingMode.HALF_UP));
   }
 
   public void start() {

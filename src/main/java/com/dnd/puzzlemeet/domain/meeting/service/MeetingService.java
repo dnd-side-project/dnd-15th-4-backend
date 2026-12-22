@@ -137,6 +137,7 @@ public class MeetingService {
             null,
             BigDecimal.valueOf(request.latitude()),
             BigDecimal.valueOf(request.longitude()),
+            request.destinationCategory(),
             ARRIVAL_RADIUS_M,
             request.capacity(),
             generateInviteCode(),
@@ -373,7 +374,8 @@ public class MeetingService {
       validateMeetingTimeConflict(userId, meetingAt);
     }
 
-    meeting.updateDetails(title, meetingAt, destination, latitude, longitude, memo);
+    meeting.updateDetails(
+        title, meetingAt, destination, latitude, longitude, request.destinationCategory(), memo);
     if (meeting.getStatus() == MeetingStatus.WAITING && isTodaysMeeting(meetingAt)) {
       meeting.start();
     } else if (meeting.getStatus() == MeetingStatus.IN_PROGRESS && !isTodaysMeeting(meetingAt)) {

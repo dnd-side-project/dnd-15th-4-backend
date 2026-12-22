@@ -187,6 +187,7 @@ class NotificationEventListenerIntegrationTest {
                 null,
                 BigDecimal.valueOf(37.5),
                 BigDecimal.valueOf(127.0),
+                null,
                 50,
                 100,
                 "invite01",

@@ -66,6 +66,7 @@ class MeetingMemberTest {
         null,
         BigDecimal.valueOf(37.5283),
         BigDecimal.valueOf(126.9320),
+        null,
         50,
         100,
         "ABCD1234",

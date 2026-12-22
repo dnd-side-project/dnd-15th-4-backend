@@ -734,7 +734,7 @@ class MeetingServiceTest {
     given(meetingRepository.findByIdForUpdate(10L)).willReturn(Optional.of(meeting));
 
     meetingService.updateMeeting(
-        100L, 10L, new MeetingUpdateRequest(null, changedMeetingAt, null, null, null, null));
+        100L, 10L, new MeetingUpdateRequest(null, changedMeetingAt, null, null, null, null, null));
 
     assertThat(meeting.getMeetingAt()).isEqualTo(changedMeetingAt);
     verify(meetingMemberRepository).resetDepartureReminderAttemptedAtForNotStartedMembers(10L);
@@ -761,7 +761,8 @@ class MeetingServiceTest {
                 meetingService.updateMeeting(
                     100L,
                     10L,
-                    new MeetingUpdateRequest(null, changedMeetingAt, null, null, null, null)));
+                    new MeetingUpdateRequest(
+                        null, changedMeetingAt, null, null, null, null, null)));
 
     assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.MEETING_TIME_CONFLICT);
     assertThat(meeting.getMeetingAt()).isEqualTo(originalMeetingAt);
@@ -778,7 +779,8 @@ class MeetingServiceTest {
     meetingService.updateMeeting(
         100L,
         10L,
-        new MeetingUpdateRequest(null, LocalDate.now().atTime(12, 0), null, null, null, null));
+        new MeetingUpdateRequest(
+            null, LocalDate.now().atTime(12, 0), null, null, null, null, null));
 
     assertThat(meeting.getStatus()).isEqualTo(MeetingStatus.IN_PROGRESS);
   }
@@ -795,7 +797,7 @@ class MeetingServiceTest {
 
     LocalDateTime movedMeetingAt = LocalDate.now().plusDays(7).atTime(12, 0);
     meetingService.updateMeeting(
-        100L, 10L, new MeetingUpdateRequest(null, movedMeetingAt, null, null, null, null));
+        100L, 10L, new MeetingUpdateRequest(null, movedMeetingAt, null, null, null, null, null));
 
     assertThat(meeting.getStatus()).isEqualTo(MeetingStatus.WAITING);
     assertThat(meeting.getMeetingAt()).isEqualTo(movedMeetingAt);
@@ -815,7 +817,7 @@ class MeetingServiceTest {
         100L,
         10L,
         new MeetingUpdateRequest(
-            null, LocalDate.now().plusDays(7).atTime(12, 0), null, null, null, null));
+            null, LocalDate.now().plusDays(7).atTime(12, 0), null, null, null, null, null));
 
     verify(meetingMemberRepository).resetProgressByMeetingId(10L);
   }
@@ -832,7 +834,7 @@ class MeetingServiceTest {
         100L,
         10L,
         new MeetingUpdateRequest(
-            null, LocalDate.now().plusDays(7).atTime(12, 0), null, null, null, null));
+            null, LocalDate.now().plusDays(7).atTime(12, 0), null, null, null, null, null));
 
     assertThat(meeting.getStatus()).isEqualTo(MeetingStatus.WAITING);
     verify(meetingMemberRepository, never()).resetProgressByMeetingId(any());
@@ -849,7 +851,7 @@ class MeetingServiceTest {
     meetingService.updateMeeting(
         100L,
         10L,
-        new MeetingUpdateRequest("새 제목", meeting.getMeetingAt(), null, null, null, null));
+        new MeetingUpdateRequest("새 제목", meeting.getMeetingAt(), null, null, null, null, null));
 
     assertThat(meeting.getTitle()).isEqualTo("새 제목");
     verify(meetingMemberRepository, never())
@@ -1805,7 +1807,7 @@ class MeetingServiceTest {
 
   private MeetingCreateRequest createRequest(LocalDateTime dateTime) {
     return new MeetingCreateRequest(
-        "한강 피크닉", dateTime, "서울 여의도 한강공원", 37.5283, 126.9320, 6, null, "효창", false, false);
+        "한강 피크닉", dateTime, "서울 여의도 한강공원", 37.5283, 126.9320, null, 6, null, "효창", false, false);
   }
 
   private MockMultipartFile puzzleImage() {
@@ -2014,6 +2016,7 @@ class MeetingServiceTest {
         null,
         BigDecimal.valueOf(37.5283),
         BigDecimal.valueOf(126.9320),
+        null,
         50,
         100,
         "ABCD1234",

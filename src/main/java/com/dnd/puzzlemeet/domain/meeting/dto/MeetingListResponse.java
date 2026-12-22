@@ -3,6 +3,7 @@ package com.dnd.puzzlemeet.domain.meeting.dto;
 import com.dnd.puzzlemeet.domain.meeting.entity.Meeting;
 import com.dnd.puzzlemeet.domain.meeting.entity.MeetingMember;
 import com.dnd.puzzlemeet.domain.meeting.entity.MeetingStatus;
+import com.dnd.puzzlemeet.domain.place.entity.PlaceCategory;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import java.time.LocalDateTime;
@@ -24,6 +25,8 @@ public record MeetingListResponse(
         double latitude,
     @Schema(description = "약속 장소 경도", example = "126.9320", requiredMode = RequiredMode.REQUIRED)
         double longitude,
+    @Schema(description = "약속 목적지 카테고리", example = "PARK", nullable = true)
+        PlaceCategory destinationCategory,
     @Schema(description = "약속 상태", example = "WAITING", requiredMode = RequiredMode.REQUIRED)
         MeetingStatus status,
     @Schema(description = "정원 (방장 포함)", example = "6", requiredMode = RequiredMode.REQUIRED)
@@ -41,6 +44,7 @@ public record MeetingListResponse(
         meeting.getDestinationName(),
         meeting.getDestinationLatitude().doubleValue(),
         meeting.getDestinationLongitude().doubleValue(),
+        meeting.getDestinationCategory(),
         meeting.getStatus(),
         meeting.getCapacity(),
         (int) members.stream().filter(member -> !member.getUser().isWithdrawn()).count(),

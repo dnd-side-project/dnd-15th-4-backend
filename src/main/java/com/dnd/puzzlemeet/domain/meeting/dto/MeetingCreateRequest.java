@@ -1,5 +1,6 @@
 package com.dnd.puzzlemeet.domain.meeting.dto;
 
+import com.dnd.puzzlemeet.domain.place.entity.PlaceCategory;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import jakarta.validation.constraints.DecimalMax;
@@ -43,6 +44,11 @@ public record MeetingCreateRequest(
         @DecimalMin("-180")
         @DecimalMax("180")
         double longitude,
+    @Schema(
+            description = "약속 목적지 카테고리. 장소 검색 응답의 category를 그대로 보낸다",
+            example = "PARK",
+            nullable = true)
+        PlaceCategory destinationCategory,
     @Schema(description = "정원 (방장 포함)", example = "6", requiredMode = RequiredMode.REQUIRED) @Min(1)
         int capacity,
     @Schema(description = "약속 메모", example = "돗자리 챙기기", maxLength = 12, nullable = true)

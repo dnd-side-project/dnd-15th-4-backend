@@ -1,6 +1,7 @@
 package com.dnd.puzzlemeet.domain.place.dto;
 
 import com.dnd.puzzlemeet.domain.place.client.TmapPlaceSearchResult;
+import com.dnd.puzzlemeet.domain.place.entity.PlaceCategory;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import java.util.List;
@@ -51,7 +52,9 @@ public record PlaceSearchResponse(
               description = "장소 경도",
               example = "127.05902969025047",
               requiredMode = RequiredMode.REQUIRED)
-          double longitude) {
+          double longitude,
+      @Schema(description = "장소 카테고리", example = "CAFE", requiredMode = RequiredMode.REQUIRED)
+          PlaceCategory category) {
 
     public static Place from(TmapPlaceSearchResult.Place place) {
       return new Place(
@@ -60,7 +63,8 @@ public record PlaceSearchResponse(
           place.addressName(),
           place.roadAddressName(),
           place.latitude(),
-          place.longitude());
+          place.longitude(),
+          place.category());
     }
   }
 }

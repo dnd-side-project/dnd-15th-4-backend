@@ -3,6 +3,7 @@ package com.dnd.puzzlemeet.domain.meeting.dto;
 import com.dnd.puzzlemeet.domain.meeting.entity.Meeting;
 import com.dnd.puzzlemeet.domain.meeting.entity.MeetingMember;
 import com.dnd.puzzlemeet.domain.meeting.entity.MeetingStatus;
+import com.dnd.puzzlemeet.domain.place.entity.PlaceCategory;
 import com.dnd.puzzlemeet.domain.puzzle.entity.MemberImage;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
@@ -26,6 +27,8 @@ public record MeetingDetailResponse(
         double latitude,
     @Schema(description = "약속 장소 경도", example = "126.9320", requiredMode = RequiredMode.REQUIRED)
         double longitude,
+    @Schema(description = "약속 목적지 카테고리", example = "PARK", nullable = true)
+        PlaceCategory destinationCategory,
     @Schema(description = "약속 메모", example = "돗자리 챙기기", maxLength = 12, nullable = true)
         String memo,
     @Schema(description = "약속 상태", example = "WAITING", requiredMode = RequiredMode.REQUIRED)
@@ -48,6 +51,7 @@ public record MeetingDetailResponse(
         meeting.getDestinationName(),
         meeting.getDestinationLatitude().doubleValue(),
         meeting.getDestinationLongitude().doubleValue(),
+        meeting.getDestinationCategory(),
         meeting.getMemo(),
         meeting.getStatus(),
         meeting.getInviteCode(),
