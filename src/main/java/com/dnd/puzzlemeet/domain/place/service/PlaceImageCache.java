@@ -29,13 +29,13 @@ public class PlaceImageCache {
             .build();
   }
 
-  Optional<List<String>> find(String placeId) {
-    List<String> cached = imageCache.getIfPresent(placeId);
+  Optional<List<String>> find(String cacheKey) {
+    List<String> cached = imageCache.getIfPresent(cacheKey);
     return cached == null ? Optional.empty() : Optional.of(List.copyOf(cached));
   }
 
-  void store(String placeId, List<String> imageUrls) {
-    Objects.requireNonNull(placeId, "placeId");
-    imageCache.put(placeId, List.copyOf(imageUrls));
+  void store(String cacheKey, List<String> imageUrls) {
+    Objects.requireNonNull(cacheKey, "cacheKey");
+    imageCache.put(cacheKey, List.copyOf(imageUrls));
   }
 }

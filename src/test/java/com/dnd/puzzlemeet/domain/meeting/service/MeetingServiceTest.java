@@ -741,6 +741,33 @@ class MeetingServiceTest {
   }
 
   @Test
+  @DisplayName("이동 중인 약속과 충돌하는 시각으로는 약속을 수정할 수 없다")
+  void rejectsUpdateToConflictingMeetingTime() {
+    Meeting meeting = waitingMeeting();
+    ReflectionTestUtils.setField(meeting, "id", 10L);
+    ReflectionTestUtils.setField(meeting.getHostUser(), "id", 100L);
+    LocalDateTime originalMeetingAt = meeting.getMeetingAt();
+    LocalDateTime changedMeetingAt = originalMeetingAt.plusHours(1);
+    given(meetingRepository.findByIdForUpdate(10L)).willReturn(Optional.of(meeting));
+    given(
+            meetingMemberRepository.existsMovingMeetingTimeConflict(
+                eq(100L), any(), eq(changedMeetingAt)))
+        .willReturn(true);
+
+    ApiException exception =
+        assertThrows(
+            ApiException.class,
+            () ->
+                meetingService.updateMeeting(
+                    100L,
+                    10L,
+                    new MeetingUpdateRequest(null, changedMeetingAt, null, null, null, null)));
+
+    assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.MEETING_TIME_CONFLICT);
+    assertThat(meeting.getMeetingAt()).isEqualTo(originalMeetingAt);
+  }
+
+  @Test
   @DisplayName("약속 시각을 당일로 바꾸면 바로 진행 중 상태가 된다")
   void startsMeetingWhenMeetingTimeMovesToToday() {
     Meeting meeting = waitingMeeting();

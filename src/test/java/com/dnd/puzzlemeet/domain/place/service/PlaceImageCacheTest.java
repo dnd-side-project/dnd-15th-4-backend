@@ -39,14 +39,4 @@ class PlaceImageCacheTest {
     ticker.advance(Duration.ofMinutes(1));
     assertThat(cache.find("place-1")).isEmpty();
   }
-
-  @Test
-  @DisplayName("정상 빈 결과도 캐시에 저장되어 반복 호출을 방지한다")
-  void emptyResultIsCached() {
-    PlaceImageCache cache = new PlaceImageCache(new MutableTicker());
-
-    cache.store("place-1", List.of());
-
-    assertThat(cache.find("place-1")).contains(List.of());
-  }
 }

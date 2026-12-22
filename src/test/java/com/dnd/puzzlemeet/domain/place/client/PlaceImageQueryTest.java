@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class PlaceImageQueryTest {
 
@@ -61,5 +63,20 @@ class PlaceImageQueryTest {
   void blankPlaceNameIsNotSearched() {
     assertThat(PlaceImageQuery.from("  ", "서울 동작구 사당동 123")).isEmpty();
     assertThat(PlaceImageQuery.from(null, null)).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"사당역", "사당역 6번출구", "사당역[2호선]", "사당역 2호선", "사당역 (4호선) 1번 출구"})
+  @DisplayName("역과 출구는 모두 역 이름과 시도로 검색한다")
+  void stationNamesShareOneQuery(String placeName) {
+    assertThat(PlaceImageQuery.forStation(placeName, "서울 동작구 사당동 1"))
+        .contains(new PlaceImageQuery("사당역", "서울"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"또봉이통닭 사당역점", "사당역 김밥", "스타벅스 강남역", "사당역점", ""})
+  @DisplayName("역 이름이 들어간 가게는 역으로 보지 않는다")
+  void shopsNearStationAreNotStations(String placeName) {
+    assertThat(PlaceImageQuery.forStation(placeName, "서울 동작구 사당동 1")).isEmpty();
   }
 }

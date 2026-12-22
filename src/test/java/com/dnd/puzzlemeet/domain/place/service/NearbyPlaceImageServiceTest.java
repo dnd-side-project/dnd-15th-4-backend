@@ -3,6 +3,7 @@ package com.dnd.puzzlemeet.domain.place.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -17,6 +18,7 @@ import com.dnd.puzzlemeet.global.response.ErrorCode;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -108,6 +110,68 @@ class NearbyPlaceImageServiceTest {
 
     assertThat(images).containsExactly(List.of());
     verify(naverImageClient, times(1)).searchImages(anyString());
+  }
+
+  @Test
+  @DisplayName("네이버 응답 오류가 세 번 연속되면 먼저 찾은 이미지는 유지하고 나머지는 이미지 없이 반환한다")
+  void threeConsecutiveFailuresLeaveRemainingPlacesEmpty() {
+    given(naverImageClient.searchImages(anyString()))
+        .willThrow(new ApiException(ErrorCode.PLACE_IMAGE_SEARCH_UNAVAILABLE));
+    willReturn(List.of(image("가게0", "https://images.example.com/0.jpg")))
+        .given(naverImageClient)
+        .searchImages("가게0 사당동");
+
+    assertThat(service.imagesFor(places(4)))
+        .containsExactly(
+            List.of("https://images.example.com/0.jpg"), List.of(), List.of(), List.of());
+  }
+
+  @Test
+  @DisplayName("중간에 성공한 검색이 있으면 연속 실패로 보지 않는다")
+  void successResetsConsecutiveFailures() {
+    ApiException failure = new ApiException(ErrorCode.PLACE_IMAGE_SEARCH_UNAVAILABLE);
+    given(naverImageClient.searchImages(anyString())).willThrow(failure);
+    willReturn(List.of(image("가게2", "https://images.example.com/2.jpg")))
+        .given(naverImageClient)
+        .searchImages("가게2 사당동");
+
+    assertThat(service.imagesFor(places(5)))
+        .containsExactly(
+            List.of(),
+            List.of(),
+            List.of("https://images.example.com/2.jpg"),
+            List.of(),
+            List.of());
+  }
+
+  @Test
+  @DisplayName("예상하지 못한 오류가 난 장소만 이미지 없이 반환한다")
+  void unexpectedFailureLeavesOnlyThatPlaceEmpty() {
+    given(naverImageClient.searchImages("가게0 사당동")).willThrow(new IllegalStateException());
+    given(naverImageClient.searchImages("가게1 사당동"))
+        .willReturn(List.of(image("가게1", "https://images.example.com/1.jpg")));
+
+    assertThat(service.imagesFor(places(2)))
+        .containsExactly(List.of(), List.of("https://images.example.com/1.jpg"));
+  }
+
+  @Test
+  @DisplayName("검색 중 Error가 발생해도 같은 장소를 다시 검색할 수 있다")
+  void errorDoesNotLeaveSearchInFlight() {
+    given(naverImageClient.searchImages("가게0 사당동"))
+        .willThrow(new AssertionError())
+        .willReturn(List.of(image("가게0", "https://images.example.com/0.jpg")));
+
+    assertThat(service.imagesFor(places(1))).containsExactly(List.of());
+    assertThat(service.imagesFor(places(1)))
+        .containsExactly(List.of("https://images.example.com/0.jpg"));
+  }
+
+  private static List<Place> places(int count) {
+    return IntStream.range(0, count)
+        .mapToObj(
+            index -> new Place("p" + index, "가게" + index, "서울 동작구 사당동 1", null, 37.47, 126.98, 7))
+        .toList();
   }
 
   private static NaverImageItem image(String title, String link) {

@@ -308,13 +308,15 @@ public class MeetingController {
 
   @Operation(
       summary = "약속 수정",
-      description = "방장이 대기 중인 약속의 정보를 수정한다. 요청에 넣은 필드만 반영되고, 넣지 않은 필드는 기존 값을 유지한다.")
+      description =
+          "방장이 대기 중인 약속의 정보를 수정한다. 요청에 넣은 필드만 반영되고, 넣지 않은 필드는 기존 값을 유지한다. 본인이 다른 약속으로 이동 중이면 현재부터 해당 약속 시각까지로는 시각을 바꿀 수 없다.")
   @ApiErrorCodeExamples({
     ErrorCode.AUTH_TOKEN_INVALID,
     ErrorCode.INVALID_INPUT_VALUE,
     ErrorCode.AUTH_FORBIDDEN,
     ErrorCode.MEETING_NOT_FOUND,
-    ErrorCode.MEETING_NOT_WAITING
+    ErrorCode.MEETING_NOT_WAITING,
+    ErrorCode.MEETING_TIME_CONFLICT
   })
   @PatchMapping("/{meetingId}")
   public ResponseEntity<ApiResult<Void>> updateMeeting(
