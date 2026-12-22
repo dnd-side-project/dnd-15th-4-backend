@@ -532,6 +532,7 @@ class UserWithdrawalIntegrationTest {
             null,
             BigDecimal.valueOf(37.5),
             BigDecimal.valueOf(127),
+            null,
             500,
             2,
             UUID.randomUUID().toString().substring(0, 8),

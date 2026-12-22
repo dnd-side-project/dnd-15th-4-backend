@@ -103,6 +103,7 @@ class ReactionMessageIntegrationTest {
             null,
             BigDecimal.valueOf(37.5283),
             BigDecimal.valueOf(126.9320),
+            null,
             4,
             100,
             "MSGTEST1",

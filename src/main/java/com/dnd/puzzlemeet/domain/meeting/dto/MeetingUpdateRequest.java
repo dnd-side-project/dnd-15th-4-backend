@@ -1,5 +1,6 @@
 package com.dnd.puzzlemeet.domain.meeting.dto;
 
+import com.dnd.puzzlemeet.domain.place.entity.PlaceCategory;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -42,6 +43,11 @@ public record MeetingUpdateRequest(
         @DecimalMin("-180")
         @DecimalMax("180")
         Double longitude,
+    @Schema(
+            description = "약속 목적지 카테고리. 값을 보내지 않으면 기존 값을 유지하고, 목적지명이나 좌표가 바뀌면 비운다",
+            example = "PARK",
+            nullable = true)
+        PlaceCategory destinationCategory,
     @Schema(
             description = "약속 메모. 값을 보내지 않으면 기존 값을 유지한다",
             example = "돗자리 챙기기",

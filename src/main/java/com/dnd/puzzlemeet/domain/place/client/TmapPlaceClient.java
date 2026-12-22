@@ -85,6 +85,10 @@ public class TmapPlaceClient {
     }
 
     log.info("[지도 연동] 장소 검색 성공, elapsedMs={}", elapsedMs);
+    List<String> unmappedBizNames = TmapPlaceCategoryMapper.unmappedBizNames(response);
+    if (!unmappedBizNames.isEmpty()) {
+      log.info("[지도 연동] 매핑되지 않은 업종, bizNames={}", unmappedBizNames);
+    }
     return TmapPlaceSearchResult.from(response);
   }
 

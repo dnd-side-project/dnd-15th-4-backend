@@ -1,5 +1,6 @@
 package com.dnd.puzzlemeet.domain.place.client;
 
+import com.dnd.puzzlemeet.domain.place.entity.PlaceCategory;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,7 +36,13 @@ public record TmapPlaceSearchResult(int totalCount, int fetchedCount, List<Place
       return null;
     }
     return new Place(
-        poi.id(), poi.name(), addressName(poi), roadAddressName(poi), latitude, longitude);
+        poi.id(),
+        poi.name(),
+        addressName(poi),
+        roadAddressName(poi),
+        latitude,
+        longitude,
+        TmapPlaceCategoryMapper.toCategory(poi));
   }
 
   private static String addressName(TmapPoiSearchResponse.Poi poi) {
@@ -114,5 +121,6 @@ public record TmapPlaceSearchResult(int totalCount, int fetchedCount, List<Place
       String addressName,
       String roadAddressName,
       double latitude,
-      double longitude) {}
+      double longitude,
+      PlaceCategory category) {}
 }

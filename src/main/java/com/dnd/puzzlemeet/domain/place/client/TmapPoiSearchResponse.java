@@ -24,7 +24,10 @@ public record TmapPoiSearchResponse(SearchPoiInfo searchPoiInfo) {
       String roadName,
       String buildingNo1,
       String buildingNo2,
-      NewAddressList newAddressList) {}
+      NewAddressList newAddressList,
+      String upperBizName,
+      String middleBizName,
+      String lowerBizName) {}
 
   public record NewAddressList(List<NewAddress> newAddress) {}
 

@@ -245,6 +245,7 @@ class UserWithdrawalServiceTest {
             null,
             BigDecimal.ONE,
             BigDecimal.ONE,
+            null,
             500,
             4,
             "ABCD1234",

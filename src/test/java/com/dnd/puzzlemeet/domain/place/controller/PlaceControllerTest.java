@@ -17,6 +17,7 @@ import com.dnd.puzzlemeet.domain.place.client.TmapNearbyPlaceSearchResult;
 import com.dnd.puzzlemeet.domain.place.client.TmapPlaceClient;
 import com.dnd.puzzlemeet.domain.place.client.TmapPlaceDetailResult;
 import com.dnd.puzzlemeet.domain.place.client.TmapPlaceSearchResult;
+import com.dnd.puzzlemeet.domain.place.entity.PlaceCategory;
 import com.dnd.puzzlemeet.domain.user.repository.UserRepository;
 import com.dnd.puzzlemeet.global.security.service.JwtProvider;
 import java.util.List;
@@ -79,7 +80,8 @@ class PlaceControllerTest {
                         "서울 강남구 삼성동 159",
                         "서울 강남구 영동대로 513",
                         37.51207412593136,
-                        127.05902969025047))));
+                        127.05902969025047,
+                        PlaceCategory.SHOPPING))));
 
     mockMvc
         .perform(
@@ -94,6 +96,7 @@ class PlaceControllerTest {
         .andExpect(jsonPath("$.data.places[0].roadAddressName").value("서울 강남구 영동대로 513"))
         .andExpect(jsonPath("$.data.places[0].latitude").value(37.51207412593136))
         .andExpect(jsonPath("$.data.places[0].longitude").value(127.05902969025047))
+        .andExpect(jsonPath("$.data.places[0].category").value("SHOPPING"))
         .andExpect(jsonPath("$.data.page").value(0))
         .andExpect(jsonPath("$.data.size").value(1))
         .andExpect(jsonPath("$.data.hasNext").value(true))
@@ -115,7 +118,8 @@ class PlaceControllerTest {
                         "서울 강남구 삼성동 159",
                         null,
                         37.512074,
-                        127.059029))));
+                        127.059029,
+                        PlaceCategory.SHOPPING))));
 
     mockMvc
         .perform(
